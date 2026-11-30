@@ -17,6 +17,8 @@ import {
   createClient,
   preferFirstNIngredients,
   waitForNoSpinner,
+  openAthleteProfile,
+  openWorkArea,
 } from './helpers/actions';
 import {
   TEST_PASSWORD,
@@ -49,12 +51,12 @@ async function setupLockedPlanWithVariety(
   await signUpAsCoach(page, coachEmail, TEST_PASSWORD);
   await createClient(page, clientData);
 
-  await page.getByRole('tab', { name: 'Ingredients' }).click();
+  await openWorkArea(page, 'Ingredients', 'ingredients');
   await page.waitForURL(/\/ingredients$/);
   await expect(page.getByRole('heading', { name: 'Ingredient Manager' })).toBeVisible();
   await preferFirstNIngredients(page, 5);
 
-  await page.getByRole('tab', { name: 'Nutrition' }).click();
+  await openWorkArea(page, 'Nutrition', 'nutrition');
   await page.waitForURL(/\/nutrition$/);
   await expect(page.getByRole('heading', { name: /Meal Plan Generation/i })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'No nutrition plan' })).toBeVisible({
@@ -75,9 +77,8 @@ async function setupLockedPlanWithVariety(
   await page.getByRole('button', { name: /Confirm lock/i }).click();
   await expect(page.getByText(/^Locked \(\d+d\)$/i)).toBeVisible({ timeout: 10_000 });
 
-  await page.getByRole('tab', { name: 'Client' }).click();
-  await page.waitForURL(/\/clients\/[^/]+$/);
-  await expect(page.getByRole('heading', { name: /^Client: /i })).toBeVisible();
+  await openAthleteProfile(page);
+  await expect(page.getByRole('heading', { name: /^Athlete profile: /i })).toBeVisible();
   await page.getByRole('button', { name: /Invite Client/i }).click();
   await expect(page.getByRole('heading', { name: 'Invitation created' })).toBeVisible({
     timeout: 15_000,
@@ -105,7 +106,7 @@ async function claimInviteAsAthlete(
   await clientPage.getByLabel('Password').fill(clientPassword);
   await clientPage.getByRole('button', { name: /Sign up/i }).click();
   await clientPage.waitForURL('/my-plan', { timeout: 15_000 });
-  await expect(clientPage.getByRole('heading', { name: 'My Plan' })).toBeVisible({
+  await expect(clientPage.getByRole('heading', { name: /My Plan/ })).toBeVisible({
     timeout: 15_000,
   });
   await expect(clientPage.getByText('Breakfast', { exact: true }).first()).toBeVisible({

@@ -2,6 +2,7 @@ import { test as base, expect } from '@playwright/test';
 import {
   deleteTestClient,
   loginAsCoach,
+  openAthleteProfile,
 } from './actions';
 import {
   generateCoachEmail,
@@ -38,9 +39,9 @@ export const cleanupTest = base.extend<{
       const page = await ctx.newPage();
       try {
         await loginAsCoach(page, coachEmail, TEST_PASSWORD);
-        await page.getByRole('tab', { name: 'Client' }).click();
+        await openAthleteProfile(page);
         await expect(
-          page.getByRole('heading', { name: /^Client: /i })
+          page.getByRole('heading', { name: /^Athlete profile: /i })
         ).toBeVisible({ timeout: 10_000 }).catch(() => {});
         const deleteButton = page.getByRole('button', { name: /^Delete$/i });
         if (await deleteButton.isVisible().catch(() => false)) {

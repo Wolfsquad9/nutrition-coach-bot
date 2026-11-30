@@ -53,7 +53,7 @@ test('athlete can mark meals complete with persistence', async ({
     await athletePage.waitForURL('/my-plan', { timeout: 15_000 });
 
     await expect(
-      athletePage.getByRole('heading', { name: 'My Plan' })
+      athletePage.getByRole('heading', { name: /My Plan/ })
     ).toBeVisible({ timeout: 15_000 });
 
     // ---------- 4. Confirm the plan renders in its locked state ----------

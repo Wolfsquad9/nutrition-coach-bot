@@ -58,7 +58,7 @@ test('client accepts invite and views locked plan', async ({
     // Assert the client dashboard heading "My Plan" is visible.
     // This is the client heading, NOT "Client: <name>" which is the coach view.
     await expect(
-      clientPage.getByRole('heading', { name: 'My Plan' })
+      clientPage.getByRole('heading', { name: /My Plan/ })
     ).toBeVisible({ timeout: 15_000 });
 
     // ---------- 4. Confirm the plan renders in its locked state ----------
@@ -90,7 +90,7 @@ test('client accepts invite and views locked plan', async ({
 
     // ---------- 6. Log out as client, assert redirect to /login ----------
     // ClientLayout renders a Logout button in the header.
-    await clientPage.getByRole('button', { name: /Logout/i }).click();
+    await clientPage.getByRole('button', { name: /Log out/i }).click();
     await clientPage.waitForURL('/login', { timeout: 10_000 });
     await expect(
       clientPage.getByRole('heading', { name: 'FitPlan Pro' })
