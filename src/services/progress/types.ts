@@ -29,8 +29,8 @@ export interface ClientProgressEntry {
 export interface ProgressEntryView {
   id: ProgressEntryId;
   date: string;
-  weight: number;
+  weight?: number;
   bodyFat?: number;
-  nutritionAdherence: number;
+  nutritionAdherence?: number;
   notes?: string;
 }

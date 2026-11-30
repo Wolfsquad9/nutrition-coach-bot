@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import ClientMyPlanPage from './ClientMyPlanPage';
 import type { PlanPayload } from '@/services/supabasePlanService';
 
@@ -18,6 +19,14 @@ vi.mock('@/components/WeeklyMealPlanDisplay', () => ({
 import { fetchCurrentPlan } from '@/services/supabasePlanService';
 
 const mockFetchPlan = vi.mocked(fetchCurrentPlan);
+
+function renderPage() {
+  return render(
+    <MemoryRouter>
+      <ClientMyPlanPage />
+    </MemoryRouter>,
+  );
+}
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -50,7 +59,7 @@ describe('ClientMyPlanPage (nutrition-only My Plan — no duplicate training pla
     // NOTE: fetchActiveTrainingPlan / TrainingPlanDisplay are deliberately not
     // mocked/imported. If ClientMyPlanPage still loaded or rendered the training
     // plan, this page would fail to resolve it or would render its labels.
-    render(<ClientMyPlanPage />);
+    renderPage();
 
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: /My Plan/i })).toBeInTheDocument();
@@ -90,7 +99,7 @@ describe('ClientMyPlanPage — meal variety label honesty', () => {
       error: null,
     });
 
-    render(<ClientMyPlanPage />);
+    renderPage();
 
     await waitFor(() => {
       expect(screen.getByTestId('meal-variety-badge'))
@@ -122,7 +131,7 @@ describe('ClientMyPlanPage — meal variety label honesty', () => {
       error: null,
     });
 
-    render(<ClientMyPlanPage />);
+    renderPage();
 
     await waitFor(() => {
       expect(screen.getByTestId('meal-variety-badge'))
@@ -132,7 +141,7 @@ describe('ClientMyPlanPage — meal variety label honesty', () => {
 
   it('shows NO preference label when the payload does not record one (legacy plan)', async () => {
     // beforeEach's default fixture carries no mealVariety key.
-    render(<ClientMyPlanPage />);
+    renderPage();
 
     await waitFor(() => {
       expect(screen.getByTestId('weekly-meal-plan')).toBeInTheDocument();

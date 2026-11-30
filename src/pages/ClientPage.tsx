@@ -1,9 +1,9 @@
 /**
- * Client tab — client creation, selection, and form display.
- * Extracted from the former Index.tsx client tab.
+ * Athlete profile management — client creation, invitation, deletion and profile display.
  */
 
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -18,10 +18,9 @@ import {
   DialogDescription,
   DialogFooter,
 } from '@/components/ui/dialog';
-import { Loader2, AlertCircle, Plus, Save, CheckCircle, UserPlus, Copy, ExternalLink, Trash2 } from 'lucide-react';
+import { ArrowLeft, Loader2, AlertCircle, Plus, Save, CheckCircle, UserPlus, Copy, ExternalLink, Trash2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useAppLayout } from '@/hooks/useAppLayout';
-import { NoClientGuard } from '@/components/NoClientGuard';
 import { getClientLabel, calculateAgeFromBirthDate } from '@/utils/clientHelpers';
 import { createClientInvitation } from '@/services/clientInvitationService';
 import type { Client } from '@/types';
@@ -200,6 +199,15 @@ export default function ClientPage() {
 
   return (
     <div className="space-y-4">
+      {hasActiveClient && activeClientId && (
+        <Link
+          to={`/clients/${activeClientId}`}
+          className="inline-flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          Back to athlete workspace
+        </Link>
+      )}
       {clientError && (
         <Alert variant="destructive">
           <AlertCircle className="h-4 w-4" />
@@ -270,7 +278,7 @@ export default function ClientPage() {
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-3">
             <h2 className="text-2xl font-bold text-primary">
-              {isCreatingNewClient ? 'New Client' : `Client: ${activeClient ? getClientLabel(activeClient) : ''}`}
+              {isCreatingNewClient ? 'New Client' : `Athlete profile: ${activeClient ? getClientLabel(activeClient) : ''}`}
             </h2>
             {!isCreatingNewClient && hasActiveClient && (
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-sm border border-primary/40 text-primary text-[10px] font-semibold font-display uppercase tracking-[0.08em]">

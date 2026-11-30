@@ -13,10 +13,11 @@
  * Fetches the locked nutrition plan from the database via the Supabase
  * service. Uses the resolved clientId from AuthProvider.
  */
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useMemo } from 'react';
+import { Link } from 'react-router-dom';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Loader2, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { Loader2, AlertCircle, CheckCircle2, CalendarDays, Dumbbell, ArrowRight } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { fetchCurrentPlan } from '@/services/supabasePlanService';
 import { WeeklyMealPlanDisplay } from '@/components/WeeklyMealPlanDisplay';
@@ -125,6 +126,12 @@ export default function ClientMyPlanPage() {
     );
   }, [mealCompletions]);
 
+  const today = useMemo(() => {
+    const jsDay = new Date().getDay();
+    const dayNumber = jsDay === 0 ? 7 : jsDay;
+    return plan?.weeklyPlan?.days.find((day) => day.dayNumber === dayNumber) ?? null;
+  }, [plan]);
+
   if (isAuthLoading || loading) {
     return (
       <Card className="p-12 shadow-card">
@@ -160,8 +167,73 @@ export default function ClientMyPlanPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <h2 className="text-2xl font-bold text-primary">My Plan</h2>
+    <div className="space-y-5">
+      <section className="border-b border-border pb-5">
+        <p className="tactical-label">
+          {new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'short', day: 'numeric' }).format(new Date())}
+        </p>
+        <h2 className="mt-2 font-display text-2xl font-semibold text-foreground sm:text-3xl">
+          <span className="sr-only">My Plan — </span>Today
+        </h2>
+        <p className="mt-1 text-sm text-muted-foreground">Your assigned nutrition and training actions.</p>
+      </section>
+
+      <section className="grid gap-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(260px,.75fr)]">
+        <div className="border-l-2 border-primary bg-primary/5 p-4 sm:p-5">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="tactical-label">Today&apos;s nutrition</p>
+              <h3 className="mt-2 font-display text-lg font-semibold text-foreground">
+                {today ? today.dayName : 'Assigned weekly plan'}
+              </h3>
+            </div>
+            <CalendarDays className="h-5 w-5 text-primary" />
+          </div>
+          {today ? (
+            <div className="mt-4 grid grid-cols-2 gap-px border border-border bg-border sm:grid-cols-4">
+              {(['breakfast', 'lunch', 'dinner', 'snack'] as const).map((mealSlot) => {
+                const meal = today.plan.dailyPlan[mealSlot];
+                const completed = isMealCompleted(today.dayNumber - 1, mealSlot);
+                return (
+                  <button
+                    key={mealSlot}
+                    type="button"
+                    onClick={() => handleToggleCompletion(today.dayNumber - 1, mealSlot)}
+                    aria-pressed={completed}
+                    className={`min-h-24 bg-card p-3 text-left transition-colors ${
+                      completed ? 'text-success' : 'text-foreground hover:bg-card-hover'
+                    }`}
+                  >
+                    <p className="tactical-label">{mealSlot}</p>
+                    <p className="mt-2 line-clamp-2 text-xs leading-5">
+                      {completed ? 'Completed' : meal?.recipeText?.replace(/\*\*/g, '').split('\n')[0] || 'Meal not available'}
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="mt-4 text-sm text-muted-foreground">Open the weekly plan below for assigned meal details.</p>
+          )}
+        </div>
+
+        <Link
+          to="/train"
+          className="flex min-h-44 flex-col justify-between border-y border-border py-4 transition-colors hover:border-primary/50"
+        >
+          <div className="flex items-start justify-between">
+            <div>
+              <p className="tactical-label">Training</p>
+              <h3 className="mt-2 font-display text-lg font-semibold text-foreground">Open training</h3>
+            </div>
+            <Dumbbell className="h-5 w-5 text-primary" />
+          </div>
+          <div className="flex items-end justify-between">
+            <p className="text-sm text-muted-foreground">Assigned sessions and logging</p>
+            <ArrowRight className="h-4 w-4 text-primary" />
+          </div>
+        </Link>
+      </section>
 
       {/* Meal variety preference recorded by the coach at lock time.
           Rendered ONLY when the persisted payload actually carries the key —

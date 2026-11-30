@@ -23,6 +23,7 @@ export default function ProgressPage() {
     <ProgressTracker 
       clientId={activeClientId} 
       clientName={getClientLabel(activeClient)}
+      targetWeight={activeClient.targetWeight ?? null}
     />
   );
 }

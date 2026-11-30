@@ -44,7 +44,7 @@ export function ClientSelector({
         onValueChange={onClientChange}
         disabled={disabled}
       >
-        <SelectTrigger className="mt-1 bg-background">
+        <SelectTrigger className="mt-1 bg-background" aria-label={label || placeholder}>
           <SelectValue placeholder={placeholder} />
         </SelectTrigger>
         <SelectContent className="bg-background border border-border z-50">

@@ -49,7 +49,7 @@ test('coach signup rejected when email already used by a client', async ({
     await clientPage.getByRole('button', { name: /Sign up/i }).click();
     await clientPage.waitForURL('/my-plan', { timeout: 15_000 });
     await expect(
-      clientPage.getByRole('heading', { name: 'My Plan' })
+      clientPage.getByRole('heading', { name: /My Plan/ })
     ).toBeVisible({ timeout: 15_000 });
   } finally {
     await clientContext.close();
@@ -183,7 +183,7 @@ test('client invite claim rejected when email already used by a coach', async ({
     // This should succeed — the invite was not consumed by the failed attempt.
     await secondPage.waitForURL('/my-plan', { timeout: 15_000 });
     await expect(
-      secondPage.getByRole('heading', { name: 'My Plan' })
+      secondPage.getByRole('heading', { name: /My Plan/ })
     ).toBeVisible({ timeout: 15_000 });
 
     // Verify the plan content is visible (invite claim succeeded)

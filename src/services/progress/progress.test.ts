@@ -59,6 +59,16 @@ describe('averageAdherence', () => {
   it('handles single entry', () => {
     expect(averageAdherence([entry('2026-06-01', 80, 75)])).toBe(75);
   });
+
+  it('ignores missing adherence and weight measurements', () => {
+    const entries: ProgressEntryView[] = [
+      { id: '1', date: '2026-06-01' },
+      { id: '2', date: '2026-06-02', weight: 80, nutritionAdherence: 90 },
+      { id: '3', date: '2026-06-03', nutritionAdherence: undefined },
+    ];
+    expect(latestWeightDelta(entries)).toBe(0);
+    expect(averageAdherence(entries)).toBe(90);
+  });
 });
 
 describe('todayIso', () => {

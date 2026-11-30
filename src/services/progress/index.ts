@@ -105,9 +105,9 @@ function rowToView(row: ClientProgressEntry): ProgressEntryView {
   return {
     id: row.id,
     date: row.recorded_on,
-    weight: row.weight_kg ?? 0,
+    weight: row.weight_kg ?? undefined,
     bodyFat: row.body_fat_pct ?? undefined,
-    nutritionAdherence: row.nutrition_adherence_pct ?? 0,
+    nutritionAdherence: row.nutrition_adherence_pct ?? undefined,
     notes: row.notes ?? undefined,
   };
 }
@@ -120,9 +120,11 @@ function rowToView(row: ClientProgressEntry): ProgressEntryView {
  * Returns 0 when fewer than 2 entries exist.
  */
 export function latestWeightDelta(entries: readonly ProgressEntryView[]): number {
-  if (entries.length < 2) return 0;
-  const latest = entries[entries.length - 1].weight;
-  const previous = entries[entries.length - 2].weight;
+  const weighted = entries
+    .filter((entry): entry is ProgressEntryView & { weight: number } => typeof entry.weight === 'number');
+  if (weighted.length < 2) return 0;
+  const latest = weighted[weighted.length - 1].weight;
+  const previous = weighted[weighted.length - 2].weight;
   return latest - previous;
 }
 
@@ -131,9 +133,12 @@ export function latestWeightDelta(entries: readonly ProgressEntryView[]): number
  * Returns 0 when entries is empty.
  */
 export function averageAdherence(entries: readonly ProgressEntryView[]): number {
-  if (entries.length === 0) return 0;
-  const sum = entries.reduce((acc, e) => acc + (e.nutritionAdherence || 0), 0);
-  return Math.round(sum / entries.length);
+  const recorded = entries
+    .map((entry) => entry.nutritionAdherence)
+    .filter((value): value is number => typeof value === 'number');
+  if (recorded.length === 0) return 0;
+  const sum = recorded.reduce((acc, value) => acc + value, 0);
+  return Math.round(sum / recorded.length);
 }
 
 /**

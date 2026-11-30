@@ -26,7 +26,7 @@ test('coach completes full client lifecycle', async ({
   await setupLockedClientWithInvite(page, coachEmail, clientEmail, clientData);
 
   // ---------- 11. Log out, verify redirect ----------
-  await page.getByRole('button', { name: /^Logout$/i }).click();
+  await page.getByRole('button', { name: /^Log out$/i }).click();
   await page.waitForURL(/\/login$/, { timeout: 5_000 });
   await expect(page.getByRole('heading', { name: 'FitPlan Pro' })).toBeVisible();
 

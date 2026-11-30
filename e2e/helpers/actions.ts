@@ -108,7 +108,11 @@ export async function createClient(
   page: Page,
   data: NewClientInput
 ): Promise<void> {
-  // From the Client tab, click "New" (or "Create new client" if list is empty).
+  await page.goto('/overview');
+  await page.getByRole('link', { name: 'Manage athletes', exact: true }).click();
+  await page.waitForURL('/athletes');
+
+  // From athlete management, click "New" (or "Create new client" if the list is empty).
   const newButton = page.getByRole('button', {
     name: /^(New|Create new client)$/i,
   });
@@ -126,18 +130,39 @@ export async function createClient(
   await page.locator('#trainingDays').fill(data.trainingDays);
 
   await page.getByRole('button', { name: /^Save$/i }).click();
-  // "Client saved" toast confirms persist; the heading flips to "Client: <label>".
+  // "Client saved" toast confirms persistence and the athlete profile appears.
   await expect(
     page.getByText('Client saved', { exact: true }).first()
   ).toBeVisible({ timeout: 10_000 });
   await expect(
-    page.getByRole('heading', { name: /^Client: /i })
+    page.getByRole('heading', { name: /^Athlete profile: /i })
   ).toBeVisible();
 }
 
+export async function openWorkArea(
+  page: Page,
+  label: string,
+  path: string
+): Promise<void> {
+  await page.getByRole('link', { name: label, exact: true }).click();
+  await page.waitForURL(new RegExp(`/clients/[^/]+/${path}$`));
+}
+
+export async function openAthleteProfile(page: Page): Promise<void> {
+  const pathname = new URL(page.url()).pathname;
+  if (pathname === '/athletes' || /\/clients\/[^/]+\/profile$/.test(pathname)) return;
+
+  await page.getByRole('link', { name: 'Athletes', exact: true }).click();
+  await page.waitForURL(/\/(athletes|clients\/[^/]+)$/);
+  if (new URL(page.url()).pathname === '/athletes') return;
+
+  await page.getByRole('link', { name: /Manage athlete profile/i }).click();
+  await page.waitForURL(/\/clients\/[^/]+\/profile$/);
+}
+
 export async function deleteTestClient(page: Page): Promise<void> {
-  // Cleanup uses the same UI the user would: Delete → confirm.
-  // Caller is responsible for navigating to the Client tab first.
+  // Cleanup uses the same UI the user would: profile → Delete → confirm.
+  await openAthleteProfile(page);
   const deleteButton = page.getByRole('button', { name: /^Delete$/i });
   // If the client isn't loaded (e.g. test failed before save), bail without erroring.
   if (!(await deleteButton.isVisible().catch(() => false))) return;
@@ -215,19 +240,19 @@ export async function setupLockedClientWithInvite(
   // ---------- 2. Create a new client ----------
   await createClient(page, clientData);
 
-  // ---------- 3. Ingredients tab — prefer 5 liked ingredients ----------
-  // (Plan GENERATION happens on the Nutrition tab in step 5; the Ingredients
+  // ---------- 3. Ingredients work area — prefer 5 liked ingredients ----------
+  // (Plan GENERATION happens in the Nutrition work area in step 5; Ingredients
   //  tab only marks preferences — it has no "Generate Full Plan" action in
   //  the current UI. There is no "Generated Plans" heading either.)
-  await page.getByRole('tab', { name: 'Ingredients' }).click();
+  await openWorkArea(page, 'Ingredients', 'ingredients');
   await page.waitForURL(/\/ingredients$/);
   await expect(
     page.getByRole('heading', { name: 'Ingredient Manager' })
   ).toBeVisible();
   await preferFirstNIngredients(page, 5);
 
-  // ---------- 4. Nutrition tab — generate weekly plan ----------
-  await page.getByRole('tab', { name: 'Nutrition' }).click();
+  // ---------- 4. Nutrition work area — generate weekly plan ----------
+  await openWorkArea(page, 'Nutrition', 'nutrition');
   await page.waitForURL(/\/nutrition$/);
   await expect(
     page.getByRole('heading', { name: /Meal Plan Generation/i })
@@ -261,8 +286,8 @@ export async function setupLockedClientWithInvite(
     timeout: 10_000,
   });
 
-  // ---------- 6. Check-in tab — must not hang ----------
-  await page.getByRole('tab', { name: 'Check-in' }).click();
+  // ---------- 6. Check-in work area — must not hang ----------
+  await openWorkArea(page, 'Check-ins', 'checkin');
   await page.waitForURL(/\/checkin$/);
   await expect(
     page.getByRole('heading', { name: 'Check-in & Follow-up' })
@@ -272,32 +297,27 @@ export async function setupLockedClientWithInvite(
     page.getByRole('tab', { name: 'Daily Check-in' })
   ).toBeVisible();
 
-  // ---------- 7. Training tab — loads (plan is generated per-client; this
+  // ---------- 7. Training work area — loads (plan is generated per-client; this
   // journey does not generate one, so the questionnaire is the expected UI) ---
-  await page.getByRole('tab', { name: 'Training' }).click();
+  await openWorkArea(page, 'Training', 'training');
   await page.waitForURL(/\/training$/);
   await expect(
     page.getByRole('heading', { name: 'Training questionnaire' })
   ).toBeVisible({ timeout: 10_000 });
 
-  // ---------- 8. Progress tab — loads ----------
-  await page.getByRole('tab', { name: 'Progress' }).click();
+  // ---------- 8. Progress work area — loads ----------
+  await openWorkArea(page, 'Progress', 'progress');
   await page.waitForURL(/\/progress$/);
   await expect(
-    page.getByRole('heading', { name: 'Progress Tracking' })
+    page.getByRole('heading', { name: /Progress tracking/i })
   ).toBeVisible();
   await waitForNoSpinner(page, 5_000);
-  await expect(
-    page.getByText(
-      /^Track .*'s journey$|No progress entries yet/i
-    )
-  ).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText('No records in this range.')).toBeVisible({ timeout: 10_000 });
 
-  // ---------- 9. Invite Client ----------
-  await page.getByRole('tab', { name: 'Client' }).click();
-  await page.waitForURL(/^http:\/\/localhost:8080\/clients\/[^/]+$/);
+  // ---------- 9. Invite the athlete from the focused profile ----------
+  await openAthleteProfile(page);
   await expect(
-    page.getByRole('heading', { name: /^Client: /i })
+    page.getByRole('heading', { name: /^Athlete profile: /i })
   ).toBeVisible();
   await page.getByRole('button', { name: /Invite Client/i }).click();
   await expect(
