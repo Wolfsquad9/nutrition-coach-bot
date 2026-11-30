@@ -9,6 +9,7 @@ import ErrorBoundary from "@/components/ErrorBoundary";
 import AppLayout from "@/components/AppLayout";
 import ClientLayout from "@/layouts/ClientLayout";
 import ClientPage from "@/pages/ClientPage";
+import AthleteWorkspacePage from "@/pages/AthleteWorkspacePage";
 import IngredientsPage from "@/pages/IngredientsPage";
 import NutritionPage from "@/pages/NutritionPage";
 import ClientReviewPage from "@/pages/ClientReviewPage";
@@ -26,6 +27,7 @@ import ClientProgressPage from "./pages/ClientProgressPage";
 import ClientAlertsPage from "./pages/ClientAlertsPage";
 import ClientCheckinPage from "./pages/ClientCheckinPage";
 import ClientMessagesPage from "./pages/ClientMessagesPage";
+import CommandCenterPage from "./pages/CommandCenterPage";
 
 const queryClient = new QueryClient();
 
@@ -45,9 +47,12 @@ const App = () => (
 
               {/* Coach-facing protected routes — coach only */}
               <Route element={<ProtectedRoute role="coach"><AppLayout /></ProtectedRoute>}>
-                <Route index element={<ClientPage />} />
+                <Route index element={<CommandCenterPage />} />
+                <Route path="overview" element={<CommandCenterPage />} />
                 <Route path="review" element={<ReviewQueuePage />} />
-                <Route path="clients/:clientId" element={<ClientPage />} />
+                <Route path="athletes" element={<ClientPage />} />
+                <Route path="clients/:clientId" element={<AthleteWorkspacePage />} />
+                <Route path="clients/:clientId/profile" element={<ClientPage />} />
                 <Route path="clients/:clientId/ingredients" element={<IngredientsPage />} />
                 <Route path="clients/:clientId/checkin" element={<CheckinPage />} />
                 <Route path="clients/:clientId/nutrition" element={<NutritionPage />} />

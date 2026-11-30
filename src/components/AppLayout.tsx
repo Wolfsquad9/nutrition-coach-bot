@@ -7,13 +7,15 @@ import { Outlet, useNavigate, useLocation, useParams } from 'react-router-dom';
 import { useEffect, useMemo, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useAuth } from '@/hooks/useAuth';
 import { useSupabaseClients } from '@/hooks/useSupabaseClients';
-import { ClientSelector } from '@/components/ClientSelector';
 import type { Client, CompletePlan } from '@/types';
 import type { ClientIngredientRestrictions } from '@/utils/ingredientSubstitution';
+import { useReviewQueue } from '@/hooks/useReviewQueue';
+import type { ReviewQueueState } from '@/hooks/useReviewQueue';
+import { CoachWorkspaceHeader } from '@/components/coach/CoachWorkspaceHeader';
+import { CoachWorkspacePanels } from '@/components/coach/CoachWorkspacePanels';
+import { CoachSidebar } from '@/components/coach/CoachSidebar';
 
 /**
  * Shared state exposed to child routes via AppLayout context.
@@ -25,6 +27,7 @@ export interface AppLayoutContext {
   activeClient: Client | null;
   isLoadingClients: boolean;
   clientError: string | null;
+  reviewQueue: ReviewQueueState;
   setActiveClientId: (id: string) => void;
   handleCreateClient: (client: Client) => Promise<{ success: boolean; client: Client | null; error: string | null }>;
   handleDeleteClient: (clientId: string) => Promise<{ success: boolean; error: string | null }>;
@@ -36,15 +39,15 @@ export interface AppLayoutContext {
   setGeneratedPlan: React.Dispatch<React.SetStateAction<CompletePlan | null>>;
 }
 
-// Tab-to-route mapping
-const TAB_ROUTES = [
-  { value: 'client', label: 'Client', path: '' },
-  { value: 'ingredients', label: 'Ingredients', path: 'ingredients' },
-  { value: 'checkin', label: 'Check-in', path: 'checkin' },
-  { value: 'nutrition', label: 'Nutrition', path: 'nutrition' },
-  { value: 'review', label: 'Review', path: 'review' },
-  { value: 'training', label: 'Training', path: 'training' },
-  { value: 'progress', label: 'Progress', path: 'progress' },
+const CLIENT_AREAS = [
+  { label: 'Athletes', path: '' },
+  { label: 'Profile', path: 'profile' },
+  { label: 'Ingredients', path: 'ingredients' },
+  { label: 'Check-ins', path: 'checkin' },
+  { label: 'Nutrition', path: 'nutrition' },
+  { label: 'Review', path: 'review' },
+  { label: 'Training', path: 'training' },
+  { label: 'Progress', path: 'progress' },
 ] as const;
 
 export default function AppLayout() {
@@ -68,41 +71,39 @@ export default function AppLayout() {
   
   const [clientRestrictions, setClientRestrictions] = useState<ClientIngredientRestrictions[]>([]);
   const [generatedPlan, setGeneratedPlan] = useState<CompletePlan | null>(null);
+  const [clientContextOpen, setClientContextOpen] = useState(false);
+  const [attentionOpen, setAttentionOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const attention = useReviewQueue(clients);
+  const routeClient = routeClientId
+    ? clients.find(client => client.id === routeClientId) ?? null
+    : null;
+  const workspaceClientId = routeClientId ? routeClient?.id ?? null : activeClientId;
+  const workspaceClient = routeClientId ? routeClient : activeClient;
 
-  // Derive active tab from current route
+  // The route is the source of truth for both the selected athlete and area.
   const pathSegments = location.pathname.split('/').filter(Boolean);
-  // Routes: / | /clients/:id | /clients/:id/nutrition etc.
-  const lastSegment = pathSegments[pathSegments.length - 1] || '';
-  const activeTab = TAB_ROUTES.find(t => t.path === lastSegment)?.value
-    ?? (routeClientId && pathSegments.length === 2 ? 'client' : 'client');
-
-  const handleTabChange = (tab: string) => {
-    const route = TAB_ROUTES.find(t => t.value === tab);
-    if (!route) return;
-
-    const cid = activeClientId || routeClientId;
-    if (!cid) {
-      navigate('/');
-      return;
+  const clientAreaPath = routeClientId ? pathSegments[2] ?? '' : '';
+  const activeAreaLabel = (() => {
+    if (location.pathname === '/' || location.pathname === '/overview') return 'Overview';
+    if (location.pathname === '/athletes') return 'Athletes';
+    if (location.pathname === '/review' || clientAreaPath === 'review') return 'Review';
+    if (routeClientId) {
+      return CLIENT_AREAS.find((area) => area.path === clientAreaPath)?.label ?? 'Athletes';
     }
-
-    if (route.path === '') {
-      navigate(`/clients/${cid}`);
-    } else {
-      navigate(`/clients/${cid}/${route.path}`);
-    }
-  };
+    return 'Overview';
+  })();
+  const attentionCount = attention.queue?.needsDecision.length ?? 0;
 
   const handleClientChange = (clientId: string) => {
     setActiveClientId(clientId);
     setGeneratedPlan(null);
-    // Navigate to the same tab for the new client
-    const route = TAB_ROUTES.find(t => t.value === activeTab);
-    if (route && route.path) {
-      navigate(`/clients/${clientId}/${route.path}`);
-    } else {
-      navigate(`/clients/${clientId}`);
+    if (location.pathname === '/' || location.pathname === '/overview' || location.pathname === '/review') {
+      return;
     }
+    const areaPath = routeClientId ? pathSegments[2] ?? '' : '';
+    const route = CLIENT_AREAS.find((area) => area.path === areaPath);
+    navigate(`/clients/${clientId}${route?.path ? `/${route.path}` : ''}`);
   };
 
   const handleLogout = async () => {
@@ -110,23 +111,45 @@ export default function AppLayout() {
     navigate('/login', { replace: true });
   };
 
+  useEffect(() => {
+    if (!routeClientId || isLoadingClients || clientError) return;
+
+    if (!routeClient) {
+      navigate('/overview', { replace: true });
+      return;
+    }
+
+    if (activeClientId !== routeClient.id) {
+      setActiveClientId(routeClient.id);
+    }
+  }, [
+    activeClientId,
+    clientError,
+    isLoadingClients,
+    navigate,
+    routeClient,
+    routeClientId,
+    setActiveClientId,
+  ]);
+
   // Isolate generated plan to the active client. The active client can change
   // via routing (deep link, browser back/forward) as well as via the selector,
   // so reset in both paths. Resetting in handleClientChange covers the
   // selector path; this effect covers the routing path.
   useEffect(() => {
     setGeneratedPlan(null);
-  }, [activeClientId, setGeneratedPlan]);
+  }, [workspaceClientId, setGeneratedPlan]);
 
   // Create context object. Must be called unconditionally before any early return
   // to satisfy React Hook rules (hooks must execute in the same order every render).
   const context: AppLayoutContext = useMemo(
     () => ({
       clients,
-      activeClientId,
-      activeClient,
+      activeClientId: workspaceClientId,
+      activeClient: workspaceClient,
       isLoadingClients,
       clientError,
+      reviewQueue: attention,
       setActiveClientId,
       handleCreateClient,
       handleDeleteClient,
@@ -139,10 +162,11 @@ export default function AppLayout() {
     }),
     [
       clients,
-      activeClientId,
-      activeClient,
+      workspaceClientId,
+      workspaceClient,
       isLoadingClients,
       clientError,
+      attention,
       setActiveClientId,
       handleCreateClient,
       handleDeleteClient,
@@ -169,58 +193,55 @@ export default function AppLayout() {
   }
 
   return (
-    <div className="min-h-screen bg-background">
-      <header className="bg-background border-b border-border py-5 px-4">
-        <div className="container mx-auto flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-          <div className="flex items-center gap-3">
-            <div className="h-9 w-1 bg-primary" aria-hidden="true" />
-            <div>
-              <h1 className="font-display text-2xl font-bold tracking-tight text-foreground">
-                FitPlan Pro
-              </h1>
-              <p className="tactical-label mt-1">Nutrition &amp; Training Command</p>
-            </div>
-          </div>
-          <div className="flex flex-col items-start gap-2 md:items-end">
-            {user?.email && (
-              <span className="font-body text-xs text-muted-foreground">
-                Signed in as <span className="text-foreground">{user.email}</span>
-              </span>
-            )}
-            <Button variant="outline" size="sm" onClick={handleLogout}>
-              Logout
-            </Button>
-          </div>
-        </div>
-      </header>
+    <div className="min-h-screen bg-background pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
+      <CoachSidebar
+        collapsed={sidebarCollapsed}
+        activeClientId={workspaceClientId}
+        clients={clients}
+        attentionCount={attentionCount}
+        onToggleCollapsed={() => setSidebarCollapsed((value) => !value)}
+        onClientChange={handleClientChange}
+        onOpenAttention={() => setAttentionOpen(true)}
+      />
 
-      <main className="container mx-auto p-6">
-        {/* Client selector — shown when we have multiple clients */}
-        {!isLoadingClients && clients.length > 1 && (
-          <div className="mb-4">
-            <ClientSelector
-              clients={clients}
-              activeClientId={activeClientId}
-              onClientChange={handleClientChange}
-            />
-          </div>
-        )}
+      <div className={sidebarCollapsed ? 'md:pl-[72px]' : 'md:pl-[224px]'}>
+        <CoachWorkspaceHeader
+          clients={clients}
+          activeClient={workspaceClient}
+          activeClientId={workspaceClientId}
+          activeAreaLabel={activeAreaLabel}
+          attentionCount={attentionCount}
+          isLoadingAttention={attention.status === 'loading'}
+          onClientChange={handleClientChange}
+          onOpenClientContext={() => setClientContextOpen(true)}
+          onOpenAttention={() => setAttentionOpen(true)}
+          onLogout={handleLogout}
+          signedInAs={user?.email ? `Signed in as ${user.email}` : undefined}
+        />
 
-        <Tabs value={activeTab} onValueChange={handleTabChange} className="space-y-6">
-          <TabsList className="grid w-full grid-cols-7 bg-card border border-border">
-            {TAB_ROUTES.map(tab => (
-              <TabsTrigger key={tab.value} value={tab.value}>
-                {tab.label}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </Tabs>
+        <CoachWorkspacePanels
+          clientContextOpen={clientContextOpen}
+          attentionOpen={attentionOpen}
+          activeClient={workspaceClient}
+          attention={attention}
+          onClientContextOpenChange={setClientContextOpen}
+          onAttentionOpenChange={setAttentionOpen}
+        />
 
-        {/* Route content */}
-        <div className="mt-6">
-          <Outlet context={context} />
-        </div>
-      </main>
+        <main className="mx-auto max-w-[1440px] px-4 py-5 lg:px-6 lg:py-6">
+          {routeClientId && !routeClient ? (
+            <p role={clientError ? 'alert' : 'status'} className="py-8 text-center text-sm text-muted-foreground">
+              {isLoadingClients
+                ? 'Loading athlete workspace…'
+                : clientError
+                  ? `Unable to verify athlete access: ${clientError}`
+                  : 'Athlete is not available.'}
+            </p>
+          ) : (
+            <Outlet context={context} />
+          )}
+        </main>
+      </div>
     </div>
   );
 }
