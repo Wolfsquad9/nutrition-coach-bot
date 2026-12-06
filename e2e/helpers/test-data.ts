@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 
 /**
- * Test data builders and constants for the E2E coach flow.
+ * Test data builders and in-memory credentials for the E2E flows.
  *
  * Every test artifact is tagged with the `e2e-test-` prefix so cleanup
  * queries can target only this test's data, never a real client/user.
@@ -20,7 +20,9 @@ export function generateClientEmail(): string {
   return `e2e-test-client-${uniqueTag()}@example.com`;
 }
 
-export const TEST_PASSWORD = randomBytes(32).toString('base64url');
+export function generateTestPassword(): string {
+  return randomBytes(32).toString('base64url');
+}
 
 export interface NewClientInput {
   firstName: string;

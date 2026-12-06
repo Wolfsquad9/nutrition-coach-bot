@@ -31,7 +31,7 @@
 import { test, expect } from '@playwright/test';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { randomUUID } from 'node:crypto';
-import { TEST_PASSWORD, uniqueTag } from './helpers/test-data';
+import { generateTestPassword, uniqueTag } from './helpers/test-data';
 import { requireLoopbackSupabase } from './helpers/e2e-env';
 import type { Database } from '@/integrations/supabase/types';
 
@@ -47,6 +47,7 @@ interface SeededPlanVersion {
   versionId: string;
   clientId: string;
   coachEmail: string;
+  coachPassword: string;
 }
 
 async function seedLockedPlanVersion(supabase: SupabaseClient<Database>): Promise<SeededPlanVersion> {
@@ -58,7 +59,7 @@ async function seedLockedPlanVersion(supabase: SupabaseClient<Database>): Promis
   // fixture can delete them by email/UUID prefix.
   const tag = uniqueTag();
   const coachEmail = `e2e-test-coach-${tag}@example.com`;
-  const coachPassword = TEST_PASSWORD;
+  const coachPassword = generateTestPassword();
 
   // 1. Create coach auth user
   const { data: coachAuth, error: coachErr } = await supabase.auth.admin.createUser({
@@ -144,13 +145,13 @@ async function seedLockedPlanVersion(supabase: SupabaseClient<Database>): Promis
     .single();
   if (pvErr || !pv) throw new Error(`plan_version insert failed: ${pvErr?.message}`);
 
-  return { versionId: pv.id, clientId: client.id, coachEmail };
+  return { versionId: pv.id, clientId: client.id, coachEmail, coachPassword };
 }
 
 async function seedDraftPlanVersion(supabase: SupabaseClient<Database>): Promise<SeededPlanVersion> {
   const tag = uniqueTag();
   const coachEmail = `e2e-test-coach-${tag}@example.com`;
-  const coachPassword = TEST_PASSWORD;
+  const coachPassword = generateTestPassword();
 
   const { data: coachAuth, error: coachErr } = await supabase.auth.admin.createUser({
     email: coachEmail,
@@ -217,7 +218,7 @@ async function seedDraftPlanVersion(supabase: SupabaseClient<Database>): Promise
     .select('id')
     .single();
   if (pvErr || !pv) throw new Error(`draft plan_version insert failed: ${pvErr?.message}`);
-  return { versionId: pv.id, clientId: client.id, coachEmail };
+  return { versionId: pv.id, clientId: client.id, coachEmail, coachPassword };
 }
 
 async function cleanupSeededData(
@@ -327,7 +328,7 @@ test.describe('Shared Plan — production security boundary', () => {
     const tag = uniqueTag();
     const coachEmail = `e2e-test-coach-${tag}@example.com`;
     try {
-      const coachPassword = TEST_PASSWORD;
+      const coachPassword = generateTestPassword();
 
       const { data: coachAuth, error: coachErr } = await serviceClient.auth.admin.createUser({
         email: coachEmail,

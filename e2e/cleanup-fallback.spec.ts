@@ -2,6 +2,7 @@ import { test as base, expect } from '@playwright/test';
 import { cleanupTest } from './helpers/fixtures';
 
 const test = cleanupTest;
+test.use({ trace: 'off' });
 
 test('cleanup fallback handles missing client gracefully', async ({
   page,

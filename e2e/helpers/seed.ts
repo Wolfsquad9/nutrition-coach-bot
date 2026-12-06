@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import type { Database, Json } from "@/integrations/supabase/types";
 import type { MealData } from "@/data/ingredientDatabase";
 import { requireE2eEnv } from "./e2e-env";
-import { E2E_PASSWORD, type AthleteIdentity, type CoachIdentity, type TestIdentities } from "./test-identities";
+import type { AthleteIdentity, CoachIdentity, TestIdentity, TestIdentities } from "./test-identities";
 
 let _seedClient: SupabaseClient<Database> | null = null;
 function seedClient(): SupabaseClient<Database> {
@@ -120,13 +120,23 @@ async function seedTestIdentitiesUnsafe(identities: TestIdentities): Promise<See
   const sb = seedClient();
   const { coachA, athlete1, athlete2, coachB, athleteB } = identities;
 
-  async function createAuthUser(email: string): Promise<string> {
+  async function createAuthUser(identity: Pick<TestIdentity, "email" | "password">): Promise<string> {
     const { data: existing, error: listError } = await sb.auth.admin.listUsers({ page: 1, perPage: 1000 });
-    requireNoError(`listUsers(${email})`, listError);
-    const found = (existing?.users || []).find((u) => u.email === email);
-    if (found) return found.id;
-    const { data, error } = await sb.auth.admin.createUser({ email, password: E2E_PASSWORD, email_confirm: true });
-    if (error || !data?.user) throw new Error(`createUser(${email}) failed: ${error?.message}`);
+    requireNoError(`listUsers(${identity.email})`, listError);
+    const found = (existing?.users || []).find((u) => u.email === identity.email);
+    if (found) {
+      const { error: updateError } = await sb.auth.admin.updateUserById(found.id, {
+        password: identity.password,
+      });
+      requireNoError(`updateUser(${identity.email})`, updateError);
+      return found.id;
+    }
+    const { data, error } = await sb.auth.admin.createUser({
+      email: identity.email,
+      password: identity.password,
+      email_confirm: true,
+    });
+    if (error || !data?.user) throw new Error(`createUser(${identity.email}) failed: ${error?.message}`);
     return data.user.id;
   }
 
@@ -139,17 +149,17 @@ async function seedTestIdentitiesUnsafe(identities: TestIdentities): Promise<See
     requireNoError(`user_roles upsert(${email})`, rErr);
   }
 
-  const coachAAuthId = await createAuthUser(coachA.email);
+  const coachAAuthId = await createAuthUser(coachA);
   await upsertProfileAndRole(coachAAuthId, coachA.email, coachA.fullName, "trainer");
   const coachAProfileId = coachAAuthId;
-  const coachBAuthId = await createAuthUser(coachB.email);
+  const coachBAuthId = await createAuthUser(coachB);
   await upsertProfileAndRole(coachBAuthId, coachB.email, coachB.fullName, "trainer");
   const coachBProfileId = coachBAuthId;
   const coachAResult: SeededCoach = { identity: coachA, authUserId: coachAAuthId, profileId: coachAProfileId };
   const coachBResult: SeededCoach = { identity: coachB, authUserId: coachBAuthId, profileId: coachBProfileId };
 
   async function seedAthlete(identity: AthleteIdentity, owningCoach: SeededCoach): Promise<SeededAthlete> {
-    const authUserId = await createAuthUser(identity.email);
+    const authUserId = await createAuthUser(identity);
     await upsertProfileAndRole(authUserId, identity.email, identity.fullName, "client", owningCoach.profileId);
     const profileId = authUserId;
     const { data: client, error: clientErr } = await sb.from("clients").insert({

@@ -1,8 +1,5 @@
 import { expect, type Page } from '@playwright/test';
-import {
-  TEST_PASSWORD,
-  type NewClientInput,
-} from './test-data';
+import type { NewClientInput } from './test-data';
 
 /**
  * E2E action helpers. Each function drives a single, atomic UI flow so the
@@ -17,7 +14,7 @@ const APP_HEADING = 'FitPlan Pro';
 export async function loginAsCoach(
   page: Page,
   email: string,
-  password: string = TEST_PASSWORD
+  password: string
 ): Promise<void> {
   await page.goto('/login');
   // /login redirects away when already authenticated. Only treat as
@@ -54,7 +51,7 @@ export async function loginAsCoach(
 export async function signUpAsCoach(
   page: Page,
   email: string,
-  password: string = TEST_PASSWORD
+  password: string
 ): Promise<void> {
   // Capture console/page errors from navigation onward so CI failures are
   // actionable even if the page never renders the expected heading.
@@ -236,10 +233,11 @@ export async function setupLockedClientWithInvite(
   page: Page,
   coachEmail: string,
   clientEmail: string,
-  clientData: NewClientInput
+  clientData: NewClientInput,
+  coachPassword: string
 ): Promise<string> {
   // ---------- 1. Sign up as coach ----------
-  await signUpAsCoach(page, coachEmail, TEST_PASSWORD);
+  await signUpAsCoach(page, coachEmail, coachPassword);
 
   // ---------- 2. Create a new client ----------
   await createClient(page, clientData);

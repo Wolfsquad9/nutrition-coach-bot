@@ -5,25 +5,24 @@ import {
   setupLockedClientWithInvite,
 } from './helpers/actions';
 import {
-  generateCoachEmail,
-  generateClientEmail,
-  TEST_PASSWORD,
   NEW_CLIENT,
 } from './helpers/test-data';
 import { cleanupTest } from './helpers/fixtures';
 
 const test = cleanupTest;
+test.use({ trace: 'off' });
 
 test('coach completes full client lifecycle', async ({
   page,
   coachEmail,
+  coachPassword,
   clientEmail,
   cleanup,
 }) => {
   const clientData = { ...NEW_CLIENT, email: clientEmail };
 
   // Steps 1–10: delegate to the shared helper so the setup logic lives in one place.
-  await setupLockedClientWithInvite(page, coachEmail, clientEmail, clientData);
+  await setupLockedClientWithInvite(page, coachEmail, clientEmail, clientData, coachPassword);
 
   // ---------- 11. Log out, verify redirect ----------
   await page.getByRole('button', { name: /^Log out$/i }).click();

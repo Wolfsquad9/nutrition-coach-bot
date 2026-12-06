@@ -14,8 +14,7 @@
 
 import { test as base, type Browser, type Page } from '@playwright/test';
 import { loginAsCoach } from './actions';
-import type { TestIdentities } from './test-identities';
-import { E2E_PASSWORD } from './test-identities';
+import type { TestIdentities, TestIdentity } from './test-identities';
 import { buildIdentitiesForRun } from './test-identities';
 import { seedTestIdentities, type SeedResult } from './seed';
 import { cleanupSeededIdentities } from './seed';
@@ -26,7 +25,7 @@ export type E2ESeedFixture = {
 };
 
 /**
- * Seeds deterministic test identities once per worker and cleans up after.
+ * Seeds per-run test identities once per worker and cleans up after.
  * Use in a test file:
  *
  *   const test = seededE2E;
@@ -48,17 +47,17 @@ export const seededE2E = base.extend<E2ESeedFixture>({
 });
 
 /** Create an authenticated page for the given email via the real /login flow. */
-async function authenticatedPage(browser: Browser, email: string): Promise<Page> {
+async function authenticatedPage(browser: Browser, identity: TestIdentity): Promise<Page> {
   const context = await browser.newContext();
   const page = await context.newPage();
-  await loginAsCoach(page, email, E2E_PASSWORD);
+  await loginAsCoach(page, identity.email, identity.password);
   return page;
 }
 
 /** Page fixture for Coach A (the primary coach). Composes seededE2E. */
 export const coachPageFixture = seededE2E.extend<{ coachPage: Page }>({
   coachPage: async ({ browser, seed }, use) => {
-    const page = await authenticatedPage(browser, seed.coachA.identity.email);
+    const page = await authenticatedPage(browser, seed.coachA.identity);
     await use(page);
     await page.context().close();
   },
@@ -72,22 +71,22 @@ export const athletePagesFixture = seededE2E.extend<{
   athleteBPage: Page;
 }>({
   athletePage: async ({ browser, seed }, use) => {
-    const page = await authenticatedPage(browser, seed.athlete1.identity.email);
+    const page = await authenticatedPage(browser, seed.athlete1.identity);
     await use(page);
     await page.context().close();
   },
   athlete1Page: async ({ browser, seed }, use) => {
-    const page = await authenticatedPage(browser, seed.athlete1.identity.email);
+    const page = await authenticatedPage(browser, seed.athlete1.identity);
     await use(page);
     await page.context().close();
   },
   athlete2Page: async ({ browser, seed }, use) => {
-    const page = await authenticatedPage(browser, seed.athlete2.identity.email);
+    const page = await authenticatedPage(browser, seed.athlete2.identity);
     await use(page);
     await page.context().close();
   },
   athleteBPage: async ({ browser, seed }, use) => {
-    const page = await authenticatedPage(browser, seed.athleteB.identity.email);
+    const page = await authenticatedPage(browser, seed.athleteB.identity);
     await use(page);
     await page.context().close();
   },
@@ -96,7 +95,7 @@ export const athletePagesFixture = seededE2E.extend<{
 /** Page fixture for Coach B (ownership-isolation tests). Composes seededE2E. */
 export const coachBPageFixture = seededE2E.extend<{ coachBPage: Page }>({
   coachBPage: async ({ browser, seed }, use) => {
-    const page = await authenticatedPage(browser, seed.coachB.identity.email);
+    const page = await authenticatedPage(browser, seed.coachB.identity);
     await use(page);
     await page.context().close();
   },

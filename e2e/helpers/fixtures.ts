@@ -7,30 +7,38 @@ import {
 import {
   generateCoachEmail,
   generateClientEmail,
-  TEST_PASSWORD,
+  generateTestPassword,
 } from './test-data';
 import { getE2eSupabaseClient } from './supabase';
 
 export const cleanupTest = base.extend<{
   coachEmail: string;
+  coachPassword: string;
   clientEmail: string;
-  secondClientEmail: string;
   clientPassword: string;
+  secondClientEmail: string;
+  secondClientPassword: string;
   cleanup: { run: () => Promise<void> };
 }>({
   coachEmail: async ({}, use) => {
     await use(generateCoachEmail());
   },
+  coachPassword: async ({}, use) => {
+    await use(generateTestPassword());
+  },
   clientEmail: async ({}, use) => {
     await use(generateClientEmail());
+  },
+  clientPassword: async ({}, use) => {
+    await use(generateTestPassword());
   },
   secondClientEmail: async ({}, use) => {
     await use(generateClientEmail());
   },
-  clientPassword: async ({}, use) => {
-    await use(TEST_PASSWORD);
+  secondClientPassword: async ({}, use) => {
+    await use(generateTestPassword());
   },
-  cleanup: async ({ browser, coachEmail, clientEmail, secondClientEmail }, use) => {
+  cleanup: async ({ browser, coachEmail, coachPassword, clientEmail, secondClientEmail }, use) => {
     let ran = false;
     const run = async () => {
       if (ran) return;
@@ -38,7 +46,7 @@ export const cleanupTest = base.extend<{
       const ctx = await browser.newContext();
       const page = await ctx.newPage();
       try {
-        await loginAsCoach(page, coachEmail, TEST_PASSWORD);
+        await loginAsCoach(page, coachEmail, coachPassword);
         await openAthleteProfile(page);
         await expect(
           page.getByRole('heading', { name: /^Athlete profile: /i })

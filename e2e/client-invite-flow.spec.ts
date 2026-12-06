@@ -6,17 +6,18 @@ import {
 import {
   generateCoachEmail,
   generateClientEmail,
-  TEST_PASSWORD,
   NEW_CLIENT,
 } from './helpers/test-data';
 import { cleanupTest } from './helpers/fixtures';
 
 const test = cleanupTest;
+test.use({ trace: 'off' });
 
 test('client accepts invite and views locked plan', async ({
   browser,
   page: coachPage,
   coachEmail,
+  coachPassword,
   clientEmail,
   clientPassword,
   cleanup,
@@ -29,7 +30,8 @@ test('client accepts invite and views locked plan', async ({
     coachPage,
     coachEmail,
     clientEmail,
-    clientData
+    clientData,
+    coachPassword,
   );
 
   // ---------- CLIENT: new browser context (no shared cookies/session) ----------

@@ -6,18 +6,20 @@ import {
 import {
   generateCoachEmail,
   generateClientEmail,
-  TEST_PASSWORD,
   NEW_CLIENT,
 } from './helpers/test-data';
 import { cleanupTest } from './helpers/fixtures';
 
 const test = cleanupTest;
+test.use({ trace: 'off' });
 
 test('athlete can mark meals complete with persistence', async ({
   browser,
   page: coachPage,
   coachEmail,
+  coachPassword,
   clientEmail,
+  clientPassword,
   cleanup,
 }) => {
   const clientData = { ...NEW_CLIENT, email: clientEmail };
@@ -27,7 +29,8 @@ test('athlete can mark meals complete with persistence', async ({
     coachPage,
     coachEmail,
     clientEmail,
-    clientData
+    clientData,
+    coachPassword,
   );
 
   // ---------- ATHLETE: new browser context (no shared cookies/session) ----------
@@ -46,7 +49,7 @@ test('athlete can mark meals complete with persistence', async ({
 
     // ---------- 2. Complete athlete signup ----------
     await athletePage.getByLabel('Email').fill(clientEmail);
-    await athletePage.getByLabel('Password').fill(TEST_PASSWORD);
+    await athletePage.getByLabel('Password').fill(clientPassword);
     await athletePage.getByRole('button', { name: /Sign up/i }).click();
 
     // ---------- 3. Assert redirect to /my-plan (client dashboard) ----------

@@ -1,5 +1,5 @@
 /**
- * Deterministic E2E test identities.
+ * E2E test identities with unique emails and per-account credentials.
  *
  * Every identity is tagged with a unique suffix so parallel test runs and
  * repeated runs cannot collide with each other or with real development data.
@@ -7,9 +7,7 @@
  * test's data, never a real user.
  */
 
-import { TEST_PASSWORD, uniqueTag } from './test-data';
-
-export const E2E_PASSWORD = TEST_PASSWORD;
+import { generateTestPassword, uniqueTag } from './test-data';
 
 export interface TestIdentity {
   email: string;
@@ -42,20 +40,20 @@ export interface TestIdentities {
 }
 
 /**
- * Build a complete, deterministic set of test identities tagged with the
- * given suffix (e.g. a timestamp or run id).
+ * Build a complete set of test identities tagged with the given suffix
+ * (e.g. a timestamp or run id), each with an independent in-memory password.
  */
 export function buildIdentities(tag: string): TestIdentities {
   const coachA: CoachIdentity = {
     email: `e2e-test-coach-a-${tag}@example.com`,
-    password: E2E_PASSWORD,
+    password: generateTestPassword(),
     fullName: 'E2E Coach A',
     dbRole: 'trainer',
     appRole: 'coach',
   };
   const athlete1: AthleteIdentity = {
     email: `e2e-test-client-a-${tag}@example.com`,
-    password: E2E_PASSWORD,
+    password: generateTestPassword(),
     fullName: 'E2E Athlete 1',
     dbRole: 'client',
     appRole: 'client',
@@ -63,7 +61,7 @@ export function buildIdentities(tag: string): TestIdentities {
   };
   const athlete2: AthleteIdentity = {
     email: `e2e-test-client-b-${tag}@example.com`,
-    password: E2E_PASSWORD,
+    password: generateTestPassword(),
     fullName: 'E2E Athlete 2',
     dbRole: 'client',
     appRole: 'client',
@@ -71,14 +69,14 @@ export function buildIdentities(tag: string): TestIdentities {
   };
   const coachB: CoachIdentity = {
     email: `e2e-test-coach-b-${tag}@example.com`,
-    password: E2E_PASSWORD,
+    password: generateTestPassword(),
     fullName: 'E2E Coach B',
     dbRole: 'trainer',
     appRole: 'coach',
   };
   const athleteB: AthleteIdentity = {
     email: `e2e-test-client-other-${tag}@example.com`,
-    password: E2E_PASSWORD,
+    password: generateTestPassword(),
     fullName: 'E2E Athlete B',
     dbRole: 'client',
     appRole: 'client',

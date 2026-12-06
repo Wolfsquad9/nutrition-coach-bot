@@ -3,7 +3,8 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { expect } from '@playwright/test';
 import type { Database } from '@/integrations/supabase/types';
 import { seededE2E } from './helpers/auth-fixture';
-import { E2E_PASSWORD } from './helpers/test-identities';
+import type { TestIdentity } from './helpers/test-identities';
+import { generateTestPassword } from './helpers/test-data';
 import { requireE2eEnv } from './helpers/e2e-env';
 
 const test = seededE2E;
@@ -15,13 +16,13 @@ function createActorClient(): SupabaseClient<Database> {
   });
 }
 
-async function signIn(email: string): Promise<SupabaseClient<Database>> {
+async function signIn(identity: Pick<TestIdentity, 'email' | 'password'>): Promise<SupabaseClient<Database>> {
   const client = createActorClient();
   const { error } = await client.auth.signInWithPassword({
-    email,
-    password: E2E_PASSWORD,
+    email: identity.email,
+    password: identity.password,
   });
-  if (error) throw new Error(`Authenticated E2E sign-in failed: ${error.message}`);
+  if (error) throw new Error(`Authenticated E2E sign-in failed for ${identity.email}: ${error.message}`);
   return client;
 }
 
@@ -49,10 +50,20 @@ function clientInsert(createdBy: string, email: string, userProfileId: string | 
   };
 }
 
+test('[authz] each seeded account has its own password and can sign in', async ({ seed }) => {
+  const identities = Object.values(seed.identities);
+  expect(new Set(identities.map(({ password }) => password)).size).toBe(identities.length);
+
+  for (const identity of identities) {
+    const client = await signIn(identity);
+    await client.auth.signOut();
+  }
+});
+
 test('[authz] client creation and updates respect role and ownership', async ({ seed }) => {
-  const coachA = await signIn(seed.coachA.identity.email);
-  const coachB = await signIn(seed.coachB.identity.email);
-  const athlete = await signIn(seed.athlete1.identity.email);
+  const coachA = await signIn(seed.coachA.identity);
+  const coachB = await signIn(seed.coachB.identity);
+  const athlete = await signIn(seed.athlete1.identity);
   const unique = randomUUID();
 
   const created = await coachA
@@ -135,12 +146,13 @@ test('[authz] client creation and updates respect role and ownership', async ({ 
 
 test('[authz] admins retain unlinked client administration but cannot bypass invitation linking', async ({ seed }) => {
   const email = `e2e-test-admin-${randomUUID()}@example.com`;
+  const password = generateTestPassword();
   let adminUserId: string | null = null;
 
   try {
     const { data, error } = await seed.supabase.auth.admin.createUser({
       email,
-      password: E2E_PASSWORD,
+      password,
       email_confirm: true,
     });
     if (error || !data.user) throw new Error(`Admin fixture creation failed: ${error?.message}`);
@@ -161,7 +173,7 @@ test('[authz] admins retain unlinked client administration but cannot bypass inv
     }, { onConflict: 'user_id' });
     if (roleError) throw new Error(`Admin role setup failed: ${roleError.message}`);
 
-    const admin = await signIn(email);
+    const admin = await signIn({ email, password });
     const unique = randomUUID();
     const created = await admin
       .from('clients')
@@ -208,10 +220,10 @@ test('[authz] admins retain unlinked client administration but cannot bypass inv
 });
 
 test('[authz] check-ins and weekly reviews support owned workflows only', async ({ seed }) => {
-  const athlete = await signIn(seed.athlete1.identity.email);
-  const athleteB = await signIn(seed.athleteB.identity.email);
-  const coachA = await signIn(seed.coachA.identity.email);
-  const coachB = await signIn(seed.coachB.identity.email);
+  const athlete = await signIn(seed.athlete1.identity);
+  const athleteB = await signIn(seed.athleteB.identity);
+  const coachA = await signIn(seed.coachA.identity);
+  const coachB = await signIn(seed.coachB.identity);
   const today = new Date().toISOString().slice(0, 10);
 
   const firstCheckin = await athlete
@@ -434,10 +446,10 @@ test('[authz] check-ins and weekly reviews support owned workflows only', async 
 });
 
 test('[authz] progress upsert and deletion require client ownership and authorship', async ({ seed }) => {
-  const athlete = await signIn(seed.athlete1.identity.email);
-  const athleteB = await signIn(seed.athleteB.identity.email);
-  const coachA = await signIn(seed.coachA.identity.email);
-  const coachB = await signIn(seed.coachB.identity.email);
+  const athlete = await signIn(seed.athlete1.identity);
+  const athleteB = await signIn(seed.athleteB.identity);
+  const coachA = await signIn(seed.coachA.identity);
+  const coachB = await signIn(seed.coachB.identity);
   const recordedOn = '2099-12-31';
 
   const first = await athlete

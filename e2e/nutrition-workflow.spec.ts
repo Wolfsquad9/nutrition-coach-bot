@@ -22,13 +22,13 @@ import {
   openWorkArea,
 } from './helpers/actions';
 import {
-  TEST_PASSWORD,
   NEW_CLIENT,
   type NewClientInput,
 } from './helpers/test-data';
 import { cleanupTest } from './helpers/fixtures';
 
 const test = cleanupTest;
+test.use({ trace: 'off' });
 
 test.beforeEach(() => {
   if (process.env.MEAL_VARIETY_E2E !== '1') {
@@ -39,11 +39,12 @@ test.beforeEach(() => {
 async function setupLockedPlan(
   page: Page,
   coachEmail: string,
+  coachPassword: string,
   clientEmail: string,
   clientData: NewClientInput,
   planType: 'daily' | 'weekly'
 ): Promise<string> {
-  await signUpAsCoach(page, coachEmail, TEST_PASSWORD);
+  await signUpAsCoach(page, coachEmail, coachPassword);
   await createClient(page, clientData);
 
   await openWorkArea(page, 'Ingredients', 'ingredients');
@@ -114,10 +115,11 @@ async function claimInviteAsAthlete(
 test('A. Daily plan generation produces a visible plan', async ({
   page,
   coachEmail,
+  coachPassword,
   clientEmail,
   cleanup,
 }) => {
-  await signUpAsCoach(page, coachEmail, TEST_PASSWORD);
+  await signUpAsCoach(page, coachEmail, coachPassword);
   await createClient(page, { ...NEW_CLIENT, email: clientEmail });
 
   await openWorkArea(page, 'Ingredients', 'ingredients');
@@ -147,13 +149,14 @@ test('A. Daily plan generation produces a visible plan', async ({
 test('B. Weekly plan survives generation, lock and athlete view', async ({
   browser,
   page,
+  coachPassword,
   coachEmail,
   clientEmail,
   clientPassword,
   cleanup,
 }) => {
   const inviteUrl = await setupLockedPlan(
-    page, coachEmail, clientEmail, { ...NEW_CLIENT, email: clientEmail }, 'weekly'
+    page, coachEmail, coachPassword, clientEmail, { ...NEW_CLIENT, email: clientEmail }, 'weekly'
   );
   const { clientContext, clientPage } = await claimInviteAsAthlete(
     browser, inviteUrl, clientEmail, clientPassword
@@ -167,8 +170,8 @@ test('B. Weekly plan survives generation, lock and athlete view', async ({
   void cleanup;
 });
 
-test('C. Locked plan persists through reload', async ({ page, coachEmail, clientEmail, cleanup }) => {
-  await setupLockedPlan(page, coachEmail, clientEmail, { ...NEW_CLIENT, email: clientEmail }, 'weekly');
+test('C. Locked plan persists through reload', async ({ page, coachEmail, coachPassword, clientEmail, cleanup }) => {
+  await setupLockedPlan(page, coachEmail, coachPassword, clientEmail, { ...NEW_CLIENT, email: clientEmail }, 'weekly');
 
   // Navigate to the Nutrition work area to verify the locked plan is displayed
   await openWorkArea(page, 'Nutrition', 'nutrition');
