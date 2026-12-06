@@ -45,6 +45,10 @@ export async function loginAsCoach(
   // clients exist.
   await page.waitForURL(/\/(clients\/|$)/, { timeout: 15_000 });
   await waitForNoSpinner(page, 10_000);
+  if (new URL(page.url()).pathname === '/login') {
+    const bodyText = await page.locator('body').innerText();
+    throw new Error(`[loginAsCoach] sign-in returned to /login: ${bodyText}`);
+  }
 }
 
 export async function signUpAsCoach(

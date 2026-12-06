@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Plus, Camera } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -37,6 +37,7 @@ export const ProgressTracker = ({
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showAddEntry, setShowAddEntry] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   const [range, setRange] = useState<ProgressRangeKey>('90');
   const [newEntry, setNewEntry] = useState<{
     weight?: number;
@@ -45,6 +46,11 @@ export const ProgressTracker = ({
   }>({});
   const { toast } = useToast();
   const { isAuthenticated } = useAuth();
+  const activeClientIdRef = useRef(clientId);
+
+  useEffect(() => {
+    activeClientIdRef.current = clientId;
+  }, [clientId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -55,6 +61,8 @@ export const ProgressTracker = ({
       }
       setIsLoading(true);
       setError(null);
+      setShowAddEntry(false);
+      setNewEntry({});
       const { data, error: loadError } = await fetchProgressEntries(clientId);
       if (cancelled) return;
       if (loadError) {
@@ -79,32 +87,32 @@ export const ProgressTracker = ({
       return;
     }
 
-    const pendingId = `pending-${Date.now()}`;
-    const optimistic: ProgressEntryView = {
-      id: pendingId,
-      date: todayIso(),
+    const saveClientId = clientId;
+    const savedDate = todayIso();
+    setIsSaving(true);
+
+    const { data, error: saveError } = await upsertProgressEntry({
+      clientId: saveClientId,
+      date: savedDate,
       weight: newEntry.weight,
       bodyFat: newEntry.bodyFat,
       nutritionAdherence: newEntry.nutritionAdherence,
-    };
-    const nextData = [...progressData, optimistic].sort((a, b) => a.date.localeCompare(b.date));
-    setProgressData(nextData);
-
-    const { data, error: saveError } = await upsertProgressEntry({
-      clientId,
-      date: optimistic.date,
-      weight: optimistic.weight ?? null,
-      bodyFat: optimistic.bodyFat ?? null,
-      nutritionAdherence: optimistic.nutritionAdherence ?? null,
     });
 
+    setIsSaving(false);
+    if (activeClientIdRef.current !== saveClientId) {
+      return;
+    }
+
     if (saveError) {
-      setProgressData(progressData);
       toast({ title: 'Could not save progress', description: saveError, variant: 'destructive' });
       return;
     }
     if (data) {
-      setProgressData(nextData.map((entry) => entry.id === pendingId ? data : entry));
+      setProgressData((entries) => [
+        ...entries.filter((entry) => entry.date !== data.date),
+        data,
+      ].sort((a, b) => a.date.localeCompare(b.date)));
     }
     toast({ title: 'Progress recorded', description: 'The measurement was saved.' });
     setShowAddEntry(false);
@@ -189,8 +197,10 @@ export const ProgressTracker = ({
             </div>
           </div>
           <div className="mt-4 flex gap-2">
-            <Button type="button" onClick={handleAddEntry}>Save entry</Button>
-            <Button type="button" variant="outline" onClick={() => setShowAddEntry(false)}>Cancel</Button>
+            <Button type="button" onClick={handleAddEntry} disabled={isSaving}>
+              {isSaving ? 'Saving…' : 'Save entry'}
+            </Button>
+            <Button type="button" variant="outline" onClick={() => setShowAddEntry(false)} disabled={isSaving}>Cancel</Button>
           </div>
         </section>
       )}

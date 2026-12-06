@@ -4,6 +4,11 @@
 **Scope:** Entire nutrition calculation / data pipeline. Audit only — **no code was modified.**
 **UI scope:** EXPLICITLY OUT OF SCOPE. Visual design is preserved; only incorrect underlying values / duplicated calculations are identified.
 
+**Current disposition:** A current-branch reconciliation was performed on 2026-12-02 against branch
+`work/checkpoint-uiux-20261202` at `606ca9d468755af54cc35d6a46d29bce9c7dac02`.
+The original findings below remain historical evidence and are not revised in place.
+See `CHECKPOINT_AUDIT.md` §7 for the F1-F24 disposition.
+
 ---
 
 ## 0. How this audit was performed

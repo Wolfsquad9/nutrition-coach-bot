@@ -3,6 +3,7 @@ import {
   latestWeightDelta,
   averageAdherence,
   todayIso,
+  mergeProgressEntryInput,
   type ProgressEntryView,
 } from './index';
 
@@ -87,5 +88,54 @@ describe('todayIso', () => {
     } finally {
       global.Date = RealDate;
     }
+  });
+});
+
+describe('mergeProgressEntryInput', () => {
+  const existing: ProgressEntryView = {
+    id: 'entry-1',
+    date: '2026-12-02',
+    weight: 80,
+    bodyFat: 18,
+    nutritionAdherence: 92,
+  };
+
+  it('preserves existing measurements when a partial entry omits fields', () => {
+    expect(mergeProgressEntryInput(existing, {
+      clientId: 'client-1',
+      date: '2026-12-02',
+      weight: 81,
+    })).toEqual({
+      weight_kg: 81,
+      body_fat_pct: 18,
+      nutrition_adherence_pct: 92,
+      notes: null,
+    });
+  });
+
+  it('only clears a field when the caller explicitly provides null', () => {
+    expect(mergeProgressEntryInput(existing, {
+      clientId: 'client-1',
+      date: '2026-12-02',
+      bodyFat: null,
+    })).toEqual({
+      weight_kg: 80,
+      body_fat_pct: null,
+      nutrition_adherence_pct: 92,
+      notes: null,
+    });
+  });
+
+  it('uses null for absent fields on a new entry', () => {
+    expect(mergeProgressEntryInput(null, {
+      clientId: 'client-1',
+      date: '2026-12-02',
+      weight: 80,
+    })).toEqual({
+      weight_kg: 80,
+      body_fat_pct: null,
+      nutrition_adherence_pct: null,
+      notes: null,
+    });
   });
 });

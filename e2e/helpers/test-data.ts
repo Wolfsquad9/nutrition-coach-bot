@@ -1,3 +1,5 @@
+import { randomBytes } from 'node:crypto';
+
 /**
  * Test data builders and constants for the E2E coach flow.
  *
@@ -18,7 +20,7 @@ export function generateClientEmail(): string {
   return `e2e-test-client-${uniqueTag()}@example.com`;
 }
 
-export const TEST_PASSWORD = 'E2eTest!Passw0rd-2026';
+export const TEST_PASSWORD = randomBytes(32).toString('base64url');
 
 export interface NewClientInput {
   firstName: string;

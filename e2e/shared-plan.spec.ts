@@ -31,13 +31,14 @@
 import { test, expect } from '@playwright/test';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { randomUUID } from 'node:crypto';
-import { uniqueTag } from './helpers/test-data';
+import { TEST_PASSWORD, uniqueTag } from './helpers/test-data';
+import { requireLoopbackSupabase } from './helpers/e2e-env';
 import type { Database } from '@/integrations/supabase/types';
 
-const SUPABASE_URL = process.env.VITE_SUPABASE_URL;
+const SUPABASE_URL = requireLoopbackSupabase();
 const SUPABASE_ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY;
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
-const SUPABASE_URL_DIRECT = process.env.SUPABASE_URL ?? SUPABASE_URL;
+const SUPABASE_URL_DIRECT = SUPABASE_URL;
 
 const FUNCTIONS_BASE = `${SUPABASE_URL_DIRECT}/functions/v1`;
 const REST_BASE = `${SUPABASE_URL_DIRECT}/rest/v1`;
@@ -45,6 +46,7 @@ const REST_BASE = `${SUPABASE_URL_DIRECT}/rest/v1`;
 interface SeededPlanVersion {
   versionId: string;
   clientId: string;
+  coachEmail: string;
 }
 
 async function seedLockedPlanVersion(supabase: SupabaseClient<Database>): Promise<SeededPlanVersion> {
@@ -56,7 +58,7 @@ async function seedLockedPlanVersion(supabase: SupabaseClient<Database>): Promis
   // fixture can delete them by email/UUID prefix.
   const tag = uniqueTag();
   const coachEmail = `e2e-test-coach-${tag}@example.com`;
-  const coachPassword = 'E2eTest!Passw0rd-2026';
+  const coachPassword = TEST_PASSWORD;
 
   // 1. Create coach auth user
   const { data: coachAuth, error: coachErr } = await supabase.auth.admin.createUser({
@@ -142,13 +144,13 @@ async function seedLockedPlanVersion(supabase: SupabaseClient<Database>): Promis
     .single();
   if (pvErr || !pv) throw new Error(`plan_version insert failed: ${pvErr?.message}`);
 
-  return { versionId: pv.id, clientId: client.id };
+  return { versionId: pv.id, clientId: client.id, coachEmail };
 }
 
-async function seedDraftPlanVersion(supabase: SupabaseClient<Database>): Promise<string> {
+async function seedDraftPlanVersion(supabase: SupabaseClient<Database>): Promise<SeededPlanVersion> {
   const tag = uniqueTag();
   const coachEmail = `e2e-test-coach-${tag}@example.com`;
-  const coachPassword = 'E2eTest!Passw0rd-2026';
+  const coachPassword = TEST_PASSWORD;
 
   const { data: coachAuth, error: coachErr } = await supabase.auth.admin.createUser({
     email: coachEmail,
@@ -215,14 +217,24 @@ async function seedDraftPlanVersion(supabase: SupabaseClient<Database>): Promise
     .select('id')
     .single();
   if (pvErr || !pv) throw new Error(`draft plan_version insert failed: ${pvErr?.message}`);
-  return pv.id;
+  return { versionId: pv.id, clientId: client.id, coachEmail };
 }
 
-async function cleanupSeededData(supabase: SupabaseClient<Database>, versionId: string): Promise<void> {
-  // Best-effort: delete by version_id. We don't have a coach email/UUID
-  // at hand for the fallback RPC from here; cleanup at the spec level
-  // can target the profiles by `email like 'e2e-test-%'` separately.
-  await supabase.from('plan_versions').delete().eq('id', versionId);
+async function cleanupSeededData(
+  supabase: SupabaseClient<Database>,
+  coachEmails: string[],
+): Promise<void> {
+  const rpc = supabase.rpc.bind(supabase) as unknown as (
+    fn: string,
+    args: { p_email: string },
+  ) => Promise<{ data: unknown; error: { message: string } | null }>;
+  for (const email of coachEmails) {
+    const { error } = await rpc('e2e_force_delete_test_user', { p_email: email });
+    if (error) throw new Error(`shared-plan cleanup failed for ${email}: ${error.message}`);
+    const { data: exists, error: existsError } = await rpc('e2e_test_user_exists', { p_email: email });
+    if (existsError) throw new Error(`shared-plan cleanup verification failed: ${existsError.message}`);
+    if (exists === true) throw new Error(`shared-plan cleanup left test user behind: ${email}`);
+  }
 }
 
 test.describe('Shared Plan — production security boundary', () => {
@@ -230,7 +242,7 @@ test.describe('Shared Plan — production security boundary', () => {
   // never fail, when the Supabase env is unavailable) without routing the
   // describe block through the untyped `test.skip` union that broke typing.
   test.skip(
-    !SUPABASE_URL || !SUPABASE_ANON_KEY || !SUPABASE_URL_DIRECT,
+    !SUPABASE_ANON_KEY,
     'requires Supabase env (VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY)',
   );
 
@@ -260,7 +272,7 @@ test.describe('Shared Plan — production security boundary', () => {
         metrics: expect.objectContaining({ targetCalories: 2000 }),
       });
     } finally {
-      await cleanupSeededData(serviceClient, seeded.versionId);
+      await cleanupSeededData(serviceClient, [seeded.coachEmail]);
     }
   });
 
@@ -286,9 +298,9 @@ test.describe('Shared Plan — production security boundary', () => {
   });
 
   test('4. anon + UUID for a draft (no locked_snapshot_json) returns 404', async () => {
-    const draftId = await seedDraftPlanVersion(serviceClient);
+    const draft = await seedDraftPlanVersion(serviceClient);
     try {
-      const res = await fetch(`${FUNCTIONS_BASE}/get-shared-plan?token=${draftId}`, {
+      const res = await fetch(`${FUNCTIONS_BASE}/get-shared-plan?token=${draft.versionId}`, {
         method: 'GET',
         headers: { apikey: SUPABASE_ANON_KEY! },
       });
@@ -296,7 +308,7 @@ test.describe('Shared Plan — production security boundary', () => {
       const body = await res.json();
       expect(body.error).toMatch(/not found/i);
     } finally {
-      await cleanupSeededData(serviceClient, draftId);
+      await cleanupSeededData(serviceClient, [draft.coachEmail]);
     }
   });
 
@@ -312,10 +324,10 @@ test.describe('Shared Plan — production security boundary', () => {
 
   test('6. authenticated caller + valid UUID returns 200 (same path as anon, no JWT branching)', async () => {
     const seeded = await seedLockedPlanVersion(serviceClient);
+    const tag = uniqueTag();
+    const coachEmail = `e2e-test-coach-${tag}@example.com`;
     try {
-      const tag = uniqueTag();
-      const coachEmail = `e2e-test-coach-${tag}@example.com`;
-      const coachPassword = 'E2eTest!Passw0rd-2026';
+      const coachPassword = TEST_PASSWORD;
 
       const { data: coachAuth, error: coachErr } = await serviceClient.auth.admin.createUser({
         email: coachEmail,
@@ -342,7 +354,7 @@ test.describe('Shared Plan — production security boundary', () => {
       });
       expect(res.status).toBe(200);
     } finally {
-      await cleanupSeededData(serviceClient, seeded.versionId);
+      await cleanupSeededData(serviceClient, [seeded.coachEmail, coachEmail]);
     }
   });
 
@@ -373,7 +385,7 @@ test.describe('Shared Plan — production security boundary', () => {
       expect(json).not.toMatch(/e2e-test-hash/); // payload_hash value
       expect(json).not.toMatch(seeded.clientId); // private FK
     } finally {
-      await cleanupSeededData(serviceClient, seeded.versionId);
+      await cleanupSeededData(serviceClient, [seeded.coachEmail]);
     }
   });
 

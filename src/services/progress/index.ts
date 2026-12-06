@@ -46,6 +46,31 @@ export interface UpsertProgressEntryInput {
   notes?: string | null;
 }
 
+export function mergeProgressEntryInput(
+  existing: ProgressEntryView | null,
+  input: UpsertProgressEntryInput,
+): {
+  weight_kg: number | null;
+  body_fat_pct: number | null;
+  nutrition_adherence_pct: number | null;
+  notes: string | null;
+} {
+  return {
+    weight_kg: input.weight === undefined
+      ? (existing?.weight ?? null)
+      : input.weight,
+    body_fat_pct: input.bodyFat === undefined
+      ? (existing?.bodyFat ?? null)
+      : input.bodyFat,
+    nutrition_adherence_pct: input.nutritionAdherence === undefined
+      ? (existing?.nutritionAdherence ?? null)
+      : input.nutritionAdherence,
+    notes: input.notes === undefined
+      ? (existing?.notes ?? null)
+      : input.notes,
+  };
+}
+
 /**
  * Insert or update an entry for (client_id, recorded_on).
  * The unique index on (client_id, recorded_on) means the database
@@ -58,13 +83,24 @@ export async function upsertProgressEntry(
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return { data: null, error: 'Not authenticated' };
 
+    const { data: existingRow, error: existingError } = await supabase
+      .from('client_progress_entries')
+      .select('*')
+      .eq('client_id', input.clientId)
+      .eq('recorded_on', input.date)
+      .maybeSingle();
+
+    if (existingError) return { data: null, error: existingError.message };
+
+    const existing = existingRow
+      ? rowToView(existingRow as ClientProgressEntry)
+      : null;
+    const merged = mergeProgressEntryInput(existing, input);
+
     const row = {
       client_id: input.clientId,
       recorded_on: input.date,
-      weight_kg: input.weight ?? null,
-      body_fat_pct: input.bodyFat ?? null,
-      nutrition_adherence_pct: input.nutritionAdherence ?? null,
-      notes: input.notes ?? null,
+      ...merged,
       created_by: user.id,
     };
 
