@@ -21,7 +21,6 @@ import {
   openWorkArea,
 } from './helpers/actions';
 import {
-  TEST_PASSWORD,
   NEW_CLIENT,
   type NewClientInput,
 } from './helpers/test-data';
@@ -29,6 +28,7 @@ import { cleanupTest } from './helpers/fixtures';
 import type { MealVarietyPreference } from '@/services/recipe/types';
 
 const test = cleanupTest;
+test.use({ trace: 'off' });
 
 test.beforeEach(() => {
   if (process.env.MEAL_VARIETY_E2E !== '1') {
@@ -44,11 +44,12 @@ test.beforeEach(() => {
 async function setupLockedPlanWithVariety(
   page: Page,
   coachEmail: string,
+  coachPassword: string,
   clientEmail: string,
   clientData: NewClientInput,
   preference: MealVarietyPreference
 ): Promise<string> {
-  await signUpAsCoach(page, coachEmail, TEST_PASSWORD);
+  await signUpAsCoach(page, coachEmail, coachPassword);
   await createClient(page, clientData);
 
   await openWorkArea(page, 'Ingredients', 'ingredients');
@@ -119,12 +120,13 @@ test('A. More variety persists through lock and shows the athlete badge', async 
   browser,
   page,
   coachEmail,
+  coachPassword,
   clientEmail,
   clientPassword,
   cleanup,
 }) => {
   const inviteUrl = await setupLockedPlanWithVariety(
-    page, coachEmail, clientEmail, { ...NEW_CLIENT, email: clientEmail }, 'more'
+    page, coachEmail, coachPassword, clientEmail, { ...NEW_CLIENT, email: clientEmail }, 'more'
   );
   const { clientContext, clientPage } = await claimInviteAsAthlete(
     browser, inviteUrl, clientEmail, clientPassword
@@ -143,12 +145,13 @@ test('B. Traditional variety persists and the More label is absent', async ({
   browser,
   page,
   coachEmail,
+  coachPassword,
   clientEmail,
   clientPassword,
   cleanup,
 }) => {
   const inviteUrl = await setupLockedPlanWithVariety(
-    page, coachEmail, clientEmail, { ...NEW_CLIENT, email: clientEmail }, 'traditional'
+    page, coachEmail, coachPassword, clientEmail, { ...NEW_CLIENT, email: clientEmail }, 'traditional'
   );
   const { clientContext, clientPage } = await claimInviteAsAthlete(
     browser, inviteUrl, clientEmail, clientPassword
@@ -168,6 +171,7 @@ test('C. Athlete badge label contract is honest (no invented preference)', async
   browser,
   page,
   coachEmail,
+  coachPassword,
   clientEmail,
   clientPassword,
   cleanup,
@@ -180,7 +184,7 @@ test('C. Athlete badge label contract is honest (no invented preference)', async
   // live: a `more` payload shows EXACTLY "Meal variety: More variety" — the
   // renderer never invents, appends, or substitutes a preference.
   const inviteUrl = await setupLockedPlanWithVariety(
-    page, coachEmail, clientEmail, { ...NEW_CLIENT, email: clientEmail }, 'more'
+    page, coachEmail, coachPassword, clientEmail, { ...NEW_CLIENT, email: clientEmail }, 'more'
   );
   const { clientContext, clientPage } = await claimInviteAsAthlete(
     browser, inviteUrl, clientEmail, clientPassword

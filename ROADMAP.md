@@ -1,6 +1,6 @@
 # FitPlan — Roadmap
 
-**Status:** canonical · **Updated:** 2026-10-18 · **Baseline:** `main` @ `72c7862`
+**Status:** canonical · **Updated:** 2026-12-02 · **Baseline:** `work/checkpoint-uiux-20261202` @ `606ca9d468755af54cc35d6a46d29bce9c7dac02`
 
 Status vocabulary: **complete** · **partially complete** · **incomplete** ·
 **superseded** · **unknown**. Sources: `docs/recipe-phase2-plan.md` (authoritative,
@@ -107,6 +107,45 @@ synthetic data presented as real (all 3 P0-2 stubs removed), centralized formula
 `computeAdherenceMetrics` call site), test coverage (25+ dedicated tests + 1099 suite passing),
 documentation reflects implementation (`CURRENT_STATE.md` §4b). P1-2 is implicitly complete
 because P0-2 already satisfied all its acceptance criteria.
+
+P1-3 · December checkpoint progress data integrity
+**Status: complete for partial same-date upserts.**
+User problem: adding one progress measurement for an existing date could erase
+other measurements recorded on that date. Intended outcome: omitted fields
+remain unchanged; explicit clearing is distinguishable; save success is shown
+only after persistence; stale saves cannot update a changed athlete view.
+Evidence: `src/services/progress/index.ts`,
+`src/components/ProgressTracker.tsx`, and
+`src/services/progress/progress.test.ts`. Authenticated local-loopback browser
+entry verified weight + body-fat preservation. Dependencies: existing RLS
+policies and `client_progress_entries` unique index. Acceptance criteria:
+omitted fields are merged with existing values; explicit `null` clears;
+late responses are ignored after athlete changes; save remains scoped by
+`client_id`. Validation: focused unit tests and authenticated browser save.
+
+P1-4 · `mealsPerDay` implementation parity
+**Status: incomplete — confirmed P2 checkpoint defect.**
+User problem: coach profiles can select 3, 5, or 6 meals per day, but the
+active recipe generator always emits exactly four meal types.
+Intended outcome: generated plans, active meal splits, and UI consistently
+represent the selected meal count. Evidence:
+`src/services/recipe/mealPlanGenerator.ts:25-40` and
+`src/domain/clients/clientSchema.ts:121`. Dependencies: canonical split policy
+and meal-count UI acceptance. Acceptance criteria: 3/4/5/6 profiles produce
+the selected active meal count without breaking macro closure. Validation:
+generation tests plus authenticated coach nutrition workflow.
+
+P1-5 · Authenticated checkpoint browser verification
+**Status: partially complete.**
+User problem: visually clean implementation may still have route, responsive,
+empty/loading, or keyboard failures. Intended outcome: each critical coach and
+athlete workflow is inspected in a real authenticated session. Evidence:
+December 2026 authenticated local coach profile/progress verification is
+recorded in `CHECKPOINT_AUDIT.md`; athlete and several coach routes remain
+unverified. Dependencies: isolated seeded auth accounts and local UI. Acceptance
+criteria: 1440x900, 1024x768, and 390x844 screenshots plus route evidence for
+the coach and athlete task paths. Validation: Playwright/manual browser run
+with seeded local data.
 
 ## P2 — Validate the differentiation hypothesis (discovery-gated)
 

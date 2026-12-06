@@ -1,6 +1,30 @@
 # FitPlan — Current State
 
-**Status:** canonical · **Updated:** 2026-10-18 · **Baseline:** `main` @ `72c7862`
+**Status:** canonical · **Updated:** 2026-12-02 · **Baseline:** `work/checkpoint-uiux-20261202` @ `606ca9d468755af54cc35d6a46d29bce9c7dac02`
+
+## December 2026 checkpoint
+
+The branch is exactly at `origin/main` and the Gotham merge commit
+`606ca9d468755af54cc35d6a46d29bce9c7dac02` is present. The worktree was clean
+before the checkpoint. The result is documented in `CHECKPOINT_AUDIT.md`.
+
+- **Verified in code/tests:** canonical nutrition engine, snapshot hydration,
+  snapshot/aggregate fidelity, progress merge-preservation, 104 Vitest files /
+  1143 tests, snapshot tests, both typechecks, lint, and build.
+- **Verified in authenticated browser:** local-loopback coach login, athlete
+  creation/profile, and progress route at 1440x900 and 390x844.
+- **Reported by product owner:** the Gotham overall experience is substantially
+  cleaner; this is qualitative and not route or responsive verification.
+- **Not verified:** athlete-role routes, coach nutrition lock round trip,
+  1024x768 across all routes, hosted RLS, and production workflows.
+
+### Checkpoint code change
+
+`src/services/progress/index.ts` now preserves omitted progress fields during
+same-date upserts. `src/components/ProgressTracker.tsx` no longer displays
+success before persistence and discards stale save responses after athlete
+selection changes. Focused tests and an authenticated local-browser save verify
+the weight/body-fat preservation behavior.
 (in sync with `origin/main`; Phase 5 committed as `099ef2e`; CI run #39157656547
 green on `099ef2e` — historical report, see §4).
 

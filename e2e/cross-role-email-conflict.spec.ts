@@ -7,12 +7,12 @@ import {
 import {
   generateCoachEmail,
   generateClientEmail,
-  TEST_PASSWORD,
   NEW_CLIENT,
 } from './helpers/test-data';
 import { cleanupTest } from './helpers/fixtures';
 
 const test = cleanupTest;
+test.use({ trace: 'off' });
 
 // ---------------------------------------------------------------------------
 // Test 1: coach signup rejected when email already used by a client
@@ -21,6 +21,7 @@ test('coach signup rejected when email already used by a client', async ({
   browser,
   page: coachPage,
   coachEmail,
+  coachPassword,
   clientEmail,
   clientPassword,
   cleanup,
@@ -32,7 +33,8 @@ test('coach signup rejected when email already used by a client', async ({
     coachPage,
     coachEmail,
     clientEmail,
-    clientData
+    clientData,
+    coachPassword,
   );
 
   // ---------- CLIENT: accept the invite (creates a client account with this email) ----------
@@ -73,7 +75,7 @@ test('coach signup rejected when email already used by a client', async ({
     ).toBeVisible();
 
     await freshPage.getByLabel('Email').fill(clientEmail);
-    await freshPage.getByLabel('Password').fill(TEST_PASSWORD);
+    await freshPage.getByLabel('Password').fill(clientPassword);
     await freshPage.getByRole('button', { name: /Sign up/i }).click();
 
     // Assert the error toast appears with the specific conflict message
@@ -103,8 +105,10 @@ test('client invite claim rejected when email already used by a coach', async ({
   browser,
   page: coachPage,
   coachEmail,
+  coachPassword,
   clientEmail,
   secondClientEmail,
+  secondClientPassword,
   clientPassword,
   cleanup,
 }) => {
@@ -115,7 +119,8 @@ test('client invite claim rejected when email already used by a coach', async ({
     coachPage,
     coachEmail,
     clientEmail,
-    clientData
+    clientData,
+    coachPassword,
   );
 
   // ---------- ATTEMPT TO CLAIM THE INVITE USING THE COACH'S OWN EMAIL ----------
@@ -137,7 +142,7 @@ test('client invite claim rejected when email already used by a coach', async ({
 
     // Sign up using the coach's email (which already exists as a trainer)
     await freshPage.getByLabel('Email').fill(coachEmail);
-    await freshPage.getByLabel('Password').fill(TEST_PASSWORD);
+    await freshPage.getByLabel('Password').fill(coachPassword);
     await freshPage.getByRole('button', { name: /Sign up/i }).click();
 
     // The claim_client_invitation RPC should reject with the conflict error.
@@ -177,7 +182,7 @@ test('client invite claim rejected when email already used by a coach', async ({
     ).toBeVisible();
 
     await secondPage.getByLabel('Email').fill(secondClientEmail);
-    await secondPage.getByLabel('Password').fill(clientPassword);
+    await secondPage.getByLabel('Password').fill(secondClientPassword);
     await secondPage.getByRole('button', { name: /Sign up/i }).click();
 
     // This should succeed — the invite was not consumed by the failed attempt.

@@ -92,3 +92,26 @@ Create a `.env` file at the project root with these values.
 
 **Never commit real keys to version control.**  
 The `.env` file is already included in `.gitignore`.
+
+## Local E2E setup
+
+Local Playwright suites use a loopback Supabase stack and never fall back to
+the project URL in `.env`:
+
+```sh
+npm ci
+npm install --global supabase
+node scripts/e2e-local.mjs setup
+npx playwright install chromium
+node scripts/e2e-local.mjs smoke
+node scripts/e2e-local.mjs full
+```
+
+The setup command starts the local Supabase stack before applying migrations.
+
+For a clean local database, run `node scripts/e2e-local.mjs setup --reset`
+instead of the setup command above. Reset removes all data in the local
+Supabase database. The setup script verifies both the local API and database
+URLs are loopback before applying migrations or E2E permissions. The
+development-only grants live in `scripts/e2e-local-setup.sql`, not in the
+tracked migration history.

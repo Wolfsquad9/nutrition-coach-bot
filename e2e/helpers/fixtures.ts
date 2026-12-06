@@ -7,30 +7,38 @@ import {
 import {
   generateCoachEmail,
   generateClientEmail,
-  TEST_PASSWORD,
+  generateTestPassword,
 } from './test-data';
 import { getE2eSupabaseClient } from './supabase';
 
 export const cleanupTest = base.extend<{
   coachEmail: string;
+  coachPassword: string;
   clientEmail: string;
-  secondClientEmail: string;
   clientPassword: string;
+  secondClientEmail: string;
+  secondClientPassword: string;
   cleanup: { run: () => Promise<void> };
 }>({
   coachEmail: async ({}, use) => {
     await use(generateCoachEmail());
   },
+  coachPassword: async ({}, use) => {
+    await use(generateTestPassword());
+  },
   clientEmail: async ({}, use) => {
     await use(generateClientEmail());
+  },
+  clientPassword: async ({}, use) => {
+    await use(generateTestPassword());
   },
   secondClientEmail: async ({}, use) => {
     await use(generateClientEmail());
   },
-  clientPassword: async ({}, use) => {
-    await use(TEST_PASSWORD);
+  secondClientPassword: async ({}, use) => {
+    await use(generateTestPassword());
   },
-  cleanup: async ({ browser, coachEmail, clientEmail }, use) => {
+  cleanup: async ({ browser, coachEmail, coachPassword, clientEmail, secondClientEmail }, use) => {
     let ran = false;
     const run = async () => {
       if (ran) return;
@@ -38,7 +46,7 @@ export const cleanupTest = base.extend<{
       const ctx = await browser.newContext();
       const page = await ctx.newPage();
       try {
-        await loginAsCoach(page, coachEmail, TEST_PASSWORD);
+        await loginAsCoach(page, coachEmail, coachPassword);
         await openAthleteProfile(page);
         await expect(
           page.getByRole('heading', { name: /^Athlete profile: /i })
@@ -66,22 +74,19 @@ export const cleanupTest = base.extend<{
       // soft-delete UI is reachable.
       // eslint-disable-next-line no-console
       console.log('[e2e cleanup] attempting SQL fallback for', coachEmail, 'and', clientEmail);
-      const supabase = getE2eSupabaseClient() as any;
-      for (const email of [coachEmail, clientEmail]) {
-        try {
-          // eslint-disable-next-line no-console
-          console.log('[e2e cleanup] calling RPC for', email);
-          const { error } = await supabase.rpc('e2e_force_delete_test_user', { p_email: email });
-          // eslint-disable-next-line no-console
-          console.log('[e2e cleanup] RPC result for', email, 'error:', error);
-          if (error) {
-            // eslint-disable-next-line no-console
-            console.warn('[e2e cleanup] SQL fallback failed for', email, error);
-          }
-        } catch (err) {
-          // eslint-disable-next-line no-console
-          console.warn('[e2e cleanup] SQL fallback threw for', email, err);
+      const supabase = getE2eSupabaseClient();
+      const rpc = supabase.rpc.bind(supabase) as unknown as (
+        fn: string,
+        args: { p_email: string },
+      ) => Promise<{ data: unknown; error: { message: string } | null }>;
+      for (const email of new Set([coachEmail, clientEmail, secondClientEmail])) {
+        const { error } = await rpc('e2e_force_delete_test_user', { p_email: email });
+        if (error) throw new Error(`[e2e cleanup] SQL fallback failed for ${email}: ${error.message}`);
+        const { data: exists, error: existsError } = await rpc('e2e_test_user_exists', { p_email: email });
+        if (existsError) {
+          throw new Error(`[e2e cleanup] verification failed for ${email}: ${existsError.message}`);
         }
+        if (exists === true) throw new Error(`[e2e cleanup] test user remains after cleanup: ${email}`);
       }
     };
     await use({ run });

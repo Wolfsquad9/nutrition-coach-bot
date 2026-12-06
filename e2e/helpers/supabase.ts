@@ -2,41 +2,45 @@ import { createClient } from '@supabase/supabase-js';
 
 let _e2eClient: ReturnType<typeof createClient> | null = null;
 
-/**
- * Fail-closed guard for the Meal Variety round-trip spec (P0-1).
- *
- * When `MEAL_VARIETY_E2E=1` is set, the Supabase URL MUST be loopback
- * (`127.0.0.1` or `localhost`). Any remote host — including `*.supabase.co` —
- * throws BEFORE any client is created, so no authentication, mutation, or
- * cleanup can reach a shared backend. Missing/invalid env also throws;
- * there is deliberately no silent fallback to production variables.
- *
- * Test-only: never imported by application code.
- */
-export function assertMealVarietyLoopbackTarget(rawUrl: string | undefined): string {
-  if (process.env.MEAL_VARIETY_E2E !== '1') return rawUrl ?? '';
+export function requireLoopbackSupabaseUrl(rawUrl: string | undefined): string {
   if (!rawUrl) {
     throw new Error(
-      '[meal-variety-e2e] MEAL_VARIETY_E2E=1 is set but no Supabase URL is configured. ' +
+      '[e2e] no Supabase URL is configured. ' +
         'Refusing to fall back to production variables.'
     );
   }
-  let host: string;
+  let url: URL;
   try {
-    host = new URL(rawUrl).hostname;
+    url = new URL(rawUrl);
   } catch {
-    throw new Error('[meal-variety-e2e] unparseable Supabase URL. Refusing to proceed.');
+    throw new Error('[e2e] unparseable Supabase URL. Refusing to proceed.');
   }
-  // Sanitized: hostname only, never credentials or full URL.
-  console.log(`[meal-variety-e2e] preflight target host: ${host}`);
-  const loopback = host === '127.0.0.1' || host === 'localhost' || host.endsWith('.localhost');
-  if (!loopback) {
+  const loopbackHosts = new Set(['127.0.0.1', 'localhost', '::1', '[::1]']);
+  if (
+    !['http:', 'https:'].includes(url.protocol) ||
+    !loopbackHosts.has(url.hostname) ||
+    url.username ||
+    url.password ||
+    url.search ||
+    url.hash
+  ) {
     throw new Error(
-      `[meal-variety-e2e] refusing non-loopback target (host: ${host}). ` +
+      '[e2e] refusing a non-loopback or malformed Supabase URL. ' +
         'Point the test env at the local Supabase stack.'
     );
   }
+  // Sanitized: hostname only, never credentials or full URL.
+  console.log(`[e2e] preflight target host: ${url.hostname}`);
   return rawUrl;
+}
+
+/**
+ * Legacy hosted E2E keeps its configured target. Local E2E sets the flag and
+ * therefore fails closed before creating any Supabase client.
+ */
+export function assertMealVarietyLoopbackTarget(rawUrl: string | undefined): string {
+  if (process.env.MEAL_VARIETY_E2E !== '1') return rawUrl ?? '';
+  return requireLoopbackSupabaseUrl(rawUrl);
 }
 
 /**

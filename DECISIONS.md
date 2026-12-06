@@ -134,3 +134,15 @@ produce evaluated evidence.
 Unknown — the label appears only as a "Phase 5 3A" comment prefix; no documented
 commitment found. Do not invent its intended scope. *Revisit when:* author
 intent or new evidence establishes what 3A denoted.
+
+## D7 — Progress upsert merge semantics (accepted, 2026-12-02 checkpoint)
+
+Omitted progress measurements mean “preserve the existing value”; explicit
+`null` means “clear this field.” This prevents partial same-date entries from
+erasing previously recorded measurements.
+*Evidence:* current upsert implementation and authenticated local-browser
+partial entry save; preserving merge helper and focused unit tests.
+*Consequences:* UI callers must distinguish omitted/undefined fields from
+explicit clearing. The database unique key remains `(client_id, recorded_on)`.
+*Revisit if:* a user-facing clearing control is introduced or notes receive
+their own edit semantics.
